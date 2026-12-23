@@ -1,0 +1,238 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---- Hardened Global Primitives ----
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'kutman13amir14@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidEmail(val) {
+      return val is string && val.size() >= 5 && val.size() <= 160 && val.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$');
+    }
+
+    function isValidOrderStatus(status) {
+      return status in ['new', 'confirmed', 'shipped', 'cancelled'];
+    }
+
+    function isValidWebhookStatus(status) {
+      return status in ['pending', 'sent', 'failed', 'unconfigured'];
+    }
+
+    // ---- Validation Blueprints ----
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'orderRef', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'shippingAddress', 'shippingCity', 'shippingCountry', 'notes',
+          'items', 'subtotal', 'shipping', 'total', 'status',
+          'webhookStatus', 'webhookStatusCode', 'webhookMessage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'orderRef', 'userId', 'customerName', 'customerEmail', 'customerPhone',
+          'shippingAddress', 'shippingCity', 'shippingCountry', 'notes',
+          'items', 'subtotal', 'shipping', 'total', 'status',
+          'webhookStatus', 'webhookStatusCode', 'webhookMessage',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.orderRef is string && data.orderRef.size() >= 4 && data.orderRef.size() <= 32 &&
+          data.orderRef.matches('^KX-[A-Z0-9\\-]+$') &&
+        data.userId is string && isValidId(data.userId) &&
+        data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120 &&
+        isValidEmail(data.customerEmail) &&
+        data.customerPhone is string && data.customerPhone.size() <= 40 &&
+        data.shippingAddress is string && data.shippingAddress.size() >= 4 && data.shippingAddress.size() <= 240 &&
+        data.shippingCity is string && data.shippingCity.size() <= 100 &&
+        data.shippingCountry is string && data.shippingCountry.size() <= 100 &&
+        data.notes is string && data.notes.size() <= 600 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 10 &&
+          data.items[0] is map &&
+          data.items[0].keys().hasAll(['bikeId', 'model', 'colorName', 'size', 'quantity', 'unitPrice']) &&
+          data.items[0].keys().hasOnly(['bikeId', 'model', 'colorName', 'size', 'quantity', 'unitPrice']) &&
+          data.items[0].bikeId is string && data.items[0].bikeId.size() <= 80 &&
+          data.items[0].model is string && data.items[0].model.size() <= 120 &&
+          data.items[0].quantity is number && data.items[0].quantity >= 1 && data.items[0].quantity <= 10 &&
+          data.items[0].unitPrice is number && data.items[0].unitPrice >= 0 && data.items[0].unitPrice <= 100000 &&
+        data.subtotal is number && data.subtotal >= 0 && data.subtotal <= 1000000 &&
+        data.shipping is number && data.shipping >= 0 && data.shipping <= 50000 &&
+        data.total is number && data.total >= 0 && data.total <= 1050000 &&
+        isValidOrderStatus(data.status) &&
+        isValidWebhookStatus(data.webhookStatus) &&
+        data.webhookStatusCode is number && data.webhookStatusCode >= 0 && data.webhookStatusCode <= 599 &&
+        data.webhookMessage is string && data.webhookMessage.size() <= 300 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid', 'email', 'displayName', 'phone',
+          'defaultAddress', 'defaultCity', 'defaultCountry',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'email', 'displayName', 'phone',
+          'defaultAddress', 'defaultCity', 'defaultCountry',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.uid is string && isValidId(data.uid) &&
+        isValidEmail(data.email) &&
+        data.displayName is string && data.displayName.size() <= 120 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.defaultAddress is string && data.defaultAddress.size() <= 240 &&
+        data.defaultCity is string && data.defaultCity.size() <= 100 &&
+        data.defaultCountry is string && data.defaultCountry.size() <= 100 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidWebhookSettings(data) {
+      return data.keys().hasAll([
+          'webhookUrl', 'enabled', 'authHeaderName', 'authHeaderValue',
+          'lastTestStatus', 'lastTestCode', 'lastTestMessage',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'webhookUrl', 'enabled', 'authHeaderName', 'authHeaderValue',
+          'lastTestStatus', 'lastTestCode', 'lastTestMessage',
+          'updatedAt', 'updatedBy'
+        ]) &&
+        data.webhookUrl is string && data.webhookUrl.size() <= 500 &&
+          (data.webhookUrl == '' || data.webhookUrl.matches('^https?://.+')) &&
+        data.enabled is bool &&
+        data.authHeaderName is string && data.authHeaderName.size() <= 64 &&
+        data.authHeaderValue is string && data.authHeaderValue.size() <= 256 &&
+        data.lastTestStatus in ['never', 'sent', 'failed'] &&
+        data.lastTestCode is number && data.lastTestCode >= 0 && data.lastTestCode <= 599 &&
+        data.lastTestMessage is string && data.lastTestMessage.size() <= 300 &&
+        data.updatedAt is timestamp &&
+        data.updatedBy is string && data.updatedBy.size() <= 128;
+    }
+
+    // ---- Orders Collection ----
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && (isAdmin() || isOwner(existing().userId));
+      allow list: if isAdmin() || (isVerified() && resource.data.userId == request.auth.uid);
+
+      allow create: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().status == 'new' &&
+        incoming().webhookStatus == 'pending' &&
+        incoming().webhookStatusCode == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isValidId(orderId) &&
+        isValidOrder(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().orderRef == existing().orderRef &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Admin can update fulfillment status and webhook delivery log
+          (isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'webhookStatus', 'webhookStatusCode', 'webhookMessage', 'updatedAt'
+            ])) ||
+          // Tier 2: Order owner can record initial webhook dispatch result while order is new
+          (isOwner(existing().userId) &&
+            existing().status == 'new' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'webhookStatus', 'webhookStatusCode', 'webhookMessage', 'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // ---- Users Private Profile Collection (PII strictly isolated) ----
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'phone', 'defaultAddress', 'defaultCity', 'defaultCountry', 'updatedAt'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ---- Admin-Only Settings (POST Webhook URL & Secret Header) ----
+    match /settings/{settingId} {
+      allow get: if isValidId(settingId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isAdmin() &&
+        settingId == 'webhook' &&
+        isValidWebhookSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isAdmin() &&
+        settingId == 'webhook' &&
+        isValidWebhookSettings(incoming()) &&
+        incoming().updatedBy == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'webhookUrl', 'enabled', 'authHeaderName', 'authHeaderValue',
+          'lastTestStatus', 'lastTestCode', 'lastTestMessage',
+          'updatedAt', 'updatedBy'
+        ]);
+
+      allow delete: if false;
+    }
+
+    // ---- Console-Managed Admin Role Markers ----
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list, create, update, delete: if false;
+    }
+  }
+}

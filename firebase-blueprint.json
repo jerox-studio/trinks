@@ -1,0 +1,266 @@
+{
+  "entities": {
+    "Order": {
+      "title": "Order",
+      "description": "Authenticated customer mountain bike purchase order and webhook dispatch telemetry.",
+      "type": "object",
+      "properties": {
+        "orderRef": {
+          "type": "string",
+          "description": "Unique human-readable order reference.",
+          "maxLength": 32,
+          "pattern": "^KX-[A-Z0-9\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the buyer.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "customerEmail": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified customer email address.",
+          "maxLength": 160
+        },
+        "customerPhone": {
+          "type": "string",
+          "description": "Customer contact phone number.",
+          "maxLength": 40
+        },
+        "shippingAddress": {
+          "type": "string",
+          "description": "Street delivery address.",
+          "minLength": 4,
+          "maxLength": 240
+        },
+        "shippingCity": {
+          "type": "string",
+          "description": "Delivery city.",
+          "maxLength": 100
+        },
+        "shippingCountry": {
+          "type": "string",
+          "description": "Delivery country.",
+          "maxLength": 100
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional rider setup notes (weight, cockpit preference, etc.).",
+          "maxLength": 600
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded list of up to 10 configured bikes in this order."
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Order subtotal in USD."
+        },
+        "shipping": {
+          "type": "number",
+          "description": "Insured freight fee in USD."
+        },
+        "total": {
+          "type": "number",
+          "description": "Total order value in USD."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["new", "confirmed", "shipped", "cancelled"],
+          "description": "Order fulfillment status."
+        },
+        "webhookStatus": {
+          "type": "string",
+          "enum": ["pending", "sent", "failed", "unconfigured"],
+          "description": "HTTP POST webhook dispatch status."
+        },
+        "webhookStatusCode": {
+          "type": "number",
+          "description": "Last HTTP status code returned by the webhook endpoint."
+        },
+        "webhookMessage": {
+          "type": "string",
+          "description": "Short delivery confirmation or error text.",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "orderRef",
+        "userId",
+        "customerName",
+        "customerEmail",
+        "customerPhone",
+        "shippingAddress",
+        "shippingCity",
+        "shippingCountry",
+        "notes",
+        "items",
+        "subtotal",
+        "shipping",
+        "total",
+        "status",
+        "webhookStatus",
+        "webhookStatusCode",
+        "webhookMessage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private customer profile and default shipping details.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "defaultAddress": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "defaultCity": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "defaultCountry": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "phone",
+        "defaultAddress",
+        "defaultCity",
+        "defaultCountry",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WebhookSettings": {
+      "title": "WebhookSettings",
+      "description": "Admin-only POST webhook endpoint configuration for real-time order notifications.",
+      "type": "object",
+      "properties": {
+        "webhookUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "authHeaderName": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "authHeaderValue": {
+          "type": "string",
+          "maxLength": 256
+        },
+        "lastTestStatus": {
+          "type": "string",
+          "enum": ["never", "sent", "failed"]
+        },
+        "lastTestCode": {
+          "type": "number"
+        },
+        "lastTestMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128
+        }
+      },
+      "required": [
+        "webhookUrl",
+        "enabled",
+        "authHeaderName",
+        "authHeaderValue",
+        "lastTestStatus",
+        "lastTestCode",
+        "lastTestMessage",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "AdminMarker": {
+      "title": "AdminMarker",
+      "description": "Console-managed admin role membership document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Authenticated customer orders visible only to their owner and admins."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private customer profile and saved delivery information."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/WebhookSettings" },
+      "description": "Admin-only application settings including POST webhook configuration."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminMarker" },
+      "description": "Read-only admin membership markers."
+    }
+  }
+}

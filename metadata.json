@@ -1,0 +1,6 @@
+{
+  "name": "KINETIX",
+  "description": "Precision-engineered 3D mountain bike brand and interactive online storefront featuring real-time WebGL bike customization, suspension engineering, and curated alpine hardware.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
